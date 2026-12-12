@@ -16,6 +16,7 @@ import { fetchRepoInfo, fetchRepoReadme } from './github.js';
 import {
   answerCallbackQuery,
   buildAskButton,
+  deleteTelegramMessage,
   editTelegramMessage,
   mainMenuKeyboard,
   sendTelegramMessage,
@@ -63,6 +64,7 @@ export async function handleTelegramMessage(env, message) {
 
   if (text === '/cancel') {
     await env.RELEASES_KV.delete(KV_KEYS.ask(chatId, userId));
+    await dropAskPrompt(env, chatId, userId);
     await sendTelegramMessage(env, chatId, '✖️ Ожидание вопроса отменено.', mainMenuKeyboard());
     return;
   }
@@ -202,13 +204,35 @@ async function startAskFlow(env, chatId, userId, fullName) {
     expirationTtl: ASK_TTL_SECONDS,
   });
 
-  await sendTelegramMessage(
+  const sent = await sendTelegramMessage(
     env,
     chatId,
     `❓ Задайте вопрос по <b>${escapeHtml(fullName)}</b>\n\n` +
       'Напишите его <b>следующим сообщением</b> — копировать команды не нужно.\n' +
       `<i>Ожидание: ${Math.round(ASK_TTL_SECONDS / 60)} мин. Отмена — /cancel.</i>`
   );
+
+  // Запоминаем id подсказки, чтобы удалить её после ответа или отмены.
+  const promptId = sent?.result?.message_id;
+  if (promptId) {
+    await env.RELEASES_KV.put(KV_KEYS.askMessage(chatId, userId), String(promptId), {
+      expirationTtl: ASK_TTL_SECONDS,
+    });
+  }
+}
+
+/**
+ * Удаляет подсказку «Задайте вопрос».
+ * Пока такое сообщение висит в чате, Telegram может возвращать к нему
+ * поле ответа при каждом открытии — поэтому убираем его сразу.
+ */
+async function dropAskPrompt(env, chatId, userId) {
+  const key = KV_KEYS.askMessage(chatId, userId);
+  const messageId = await env.RELEASES_KV.get(key);
+  if (!messageId) return;
+
+  await env.RELEASES_KV.delete(key);
+  await deleteTelegramMessage(env, chatId, Number(messageId));
 }
 
 /** Следующее сообщение как вопрос по репозиторию. Возвращает true, если обработан. */
@@ -218,6 +242,7 @@ async function handlePendingQuestion(env, chatId, userId, question) {
   if (!fullName) return false;
 
   await env.RELEASES_KV.delete(key);
+  await dropAskPrompt(env, chatId, userId);
   await answerAboutRepo(env, chatId, fullName, question);
   return true;
 }

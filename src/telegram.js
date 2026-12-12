@@ -93,3 +93,13 @@ export function buildAskButton(fullName) {
   if (data.length > CALLBACK_DATA_LIMIT) return null;
   return { text: '💬 Спросить ИИ', callback_data: data };
 }
+
+/**
+ * Удаление сообщения.
+ * Нужно для подсказки «Задайте вопрос»: пока она висит в чате,
+ * Telegram может возвращать к ней поле ответа при каждом открытии.
+ */
+export async function deleteTelegramMessage(env, chatId, messageId) {
+  if (!chatId || !messageId) return null;
+  return tgCall(env, 'deleteMessage', { chat_id: chatId, message_id: messageId });
+}

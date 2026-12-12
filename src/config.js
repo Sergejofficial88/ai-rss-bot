@@ -52,5 +52,7 @@ export const KV_KEYS = {
   starred: (fullName) => `starred:${fullName}`,
   release: (fullName) => `release:${fullName}`,
   ask: (chatId, userId) => `ask:${chatId}:${userId}`,
+  // id сообщения-подсказки «Задайте вопрос» — чтобы удалить её после ответа
+  askMessage: (chatId, userId) => `askmsg:${chatId}:${userId}`,
   card: (chatId, messageId) => `card:${chatId}:${messageId}`,
 };
