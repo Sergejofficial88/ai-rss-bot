@@ -35,10 +35,13 @@
   // Заменить можно здесь или в дашборде (Settings → Variables and secrets → Variable).
   "vars": {
     // Самая сильная Flash-модель на Free Tier. Проверена командой
-    // /ai gemini-3.8-flash — отвечает в режиме low-thinking.
+    // /ai gemini-3.8-flash — отвечает штатно.
     // Ограничение Free Tier — около 20 запросов в сутки на проект;
     // при исчерпании бот автоматически уходит на Workers AI.
-    "GEMINI_MODEL": "gemini-3.8-flash"
+    "GEMINI_MODEL": "gemini-3.8-flash",
+    // Уровень «размышлений»: LOW | MEDIUM | HIGH.
+    // Выше уровень — умнее ответ, но дольше ожидание.
+    "GEMINI_THINKING": "MEDIUM"
   },
 
   // Хранилище состояния.

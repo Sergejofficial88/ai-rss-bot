@@ -58,6 +58,23 @@ function geminiTimeoutMs(env) {
   return Number.isFinite(custom) && custom >= 3000 ? custom : GEMINI_TIMEOUT_DEFAULT_MS;
 }
 
+/**
+ * Уровень «размышлений» Gemini: LOW, MEDIUM или HIGH.
+ *
+ * Выше уровень — умнее ответ, но дольше ожидание. MEDIUM — баланс,
+ * который Google ставит для Flash-моделей по умолчанию.
+ * Меняется переменной `GEMINI_THINKING`, без передеплоя.
+ */
+const GEMINI_THINKING_DEFAULT = 'MEDIUM';
+const GEMINI_THINKING_LEVELS = ['LOW', 'MEDIUM', 'HIGH'];
+
+function geminiThinkingLevel(env) {
+  const raw = String(env.GEMINI_THINKING || '')
+    .trim()
+    .toUpperCase();
+  return GEMINI_THINKING_LEVELS.includes(raw) ? raw : GEMINI_THINKING_DEFAULT;
+}
+
 /** AbortSignal с таймаутом; если платформа не поддерживает — обычный запрос. */
 function timeoutSignal(ms) {
   try {
@@ -155,18 +172,19 @@ async function askGemini(env, { system, prompt, maxTokens }, modelOverride = nul
   const attempts = [];
 
   if (!isLiteModel) {
+    const thinkingLevel = geminiThinkingLevel(env);
+
     attempts.push({
-      // Экономичный режим идёт первым: «размышления» по умолчанию (medium)
-      // занимают десятки секунд, из-за чего ответ не успевал уложиться
-      // в бюджет запроса и терялся.
-      api: 'generateContent+low',
+      // Уровень «размышлений» задаётся явно и настраивается переменной
+      // GEMINI_THINKING: выше уровень — умнее ответ, но дольше ожидание.
+      api: `generateContent+${thinkingLevel.toLowerCase()}`,
       path: `models/${model}:generateContent`,
       payload: {
         ...request,
         generationConfig: {
           maxOutputTokens: outputLimit,
           temperature: 0.3,
-          thinkingConfig: { thinkingLevel: 'LOW' },
+          thinkingConfig: { thinkingLevel },
         },
       },
     });

@@ -228,10 +228,10 @@ test('следующий запрос снова пробует Gemini, а не 
   }
 });
 
-test('Gemini сначала идёт в экономичном режиме, затем в обычном', async () => {
-  // Порядок принципиален: «размышления» по умолчанию (medium) занимают десятки
-  // секунд и не давали ответу уложиться в бюджет запроса. Поэтому экономичный
-  // режим обязан идти первым, а обычный — только как запасной вариант.
+test('Gemini получает заданный уровень размышлений, затем обычный запрос', async () => {
+  // Уровень задаётся переменной GEMINI_THINKING (по умолчанию MEDIUM).
+  // Первая попытка идёт с ним, вторая — без thinkingConfig: так мы страхуемся
+  // на случай, если платформа не примет это поле.
   const originalFetch = globalThis.fetch;
   let call = 0;
   const sentBodies = [];
@@ -270,7 +270,7 @@ test('Gemini сначала идёт в экономичном режиме, з�
       { prompt: 'тест', maxTokens: 100 }
     );
 
-    assert.equal(sentBodies[0].generationConfig.thinkingConfig.thinkingLevel, 'LOW');
+    assert.equal(sentBodies[0].generationConfig.thinkingConfig.thinkingLevel, 'MEDIUM');
     assert.equal(sentBodies[1].generationConfig.thinkingConfig, undefined);
     assert.equal(result.text, 'ответ во втором режиме');
     assert.equal(cloudflareCalled, false, 'До резервного провайдера дойти не должно');
