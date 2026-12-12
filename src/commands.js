@@ -33,10 +33,12 @@ const HELP_TEXT =
   '<b>Что умеет:</b>\n' +
   '• <b>🔄 Проверить релизы</b> — ручной запуск проверки.\n' +
   '• <b>📋 Список Starred-репо</b> — список с карточками проектов.\n' +
-  '• <b>💬 Спросить ИИ</b> — открывает поле ввода: вопрос пишется прямо в ответ на сообщение.\n' +
+  '• <b>💬 Спросить ИИ</b> — вопрос пишется следующим сообщением (отмена — <code>/cancel</code>).\n' +
   '• <code>/ask owner/repo вопрос</code> — тот же вопрос одной командой.\n' +
   '• <code>/status</code> — состояние бота.\n' +
-  '• <code>/ai</code> — проверка Gemini: какая модель отвечает и какие доступны.';
+  '• <code>/ai</code> — проверка Gemini: какая модель отвечает и какие доступны.\n' +
+  '• <code>/ai модель</code> — проверить конкретную модель, например <code>/ai gemini-3.5-flash-lite</code>.\n' +
+  '• <code>/ping</code> — проверка доставки сообщений.';
 
 /** Проверка, что сообщение пришло от владельца бота. */
 function isOwner(env, userId) {
@@ -51,10 +53,18 @@ export async function handleTelegramMessage(env, message) {
 
   if (!chatId || !isOwner(env, userId)) return;
 
-  // Ответ на сообщение с force_reply — это вопрос по репозиторию.
-  if (message.reply_to_message && text && !text.startsWith('/')) {
-    const handled = await handleForcedQuestion(env, chatId, userId, text);
+  // Вопрос по репозиторию: пользователь нажал «Спросить ИИ», и следующее
+  // текстовое сообщение считается вопросом. force_reply не используем —
+  // Telegram запоминал его и открывал поле ответа при каждом входе в чат.
+  if (text && !text.startsWith('/')) {
+    const handled = await handlePendingQuestion(env, chatId, userId, text);
     if (handled) return;
+  }
+
+  if (text === '/cancel') {
+    await env.RELEASES_KV.delete(KV_KEYS.ask(chatId, userId));
+    await sendTelegramMessage(env, chatId, '✖️ Ожидание вопроса отменено.', mainMenuKeyboard());
+    return;
   }
 
   if (text.startsWith('/start') || text.startsWith('/help')) {
@@ -176,8 +186,11 @@ export async function handleTelegramCallback(env, callbackQuery) {
 }
 
 /**
- * Запуск режима вопроса: вместо команды для копирования бот открывает
- * у пользователя поле ввода (force_reply).
+ * Запуск режима вопроса.
+ *
+ * Намеренно БЕЗ force_reply: Telegram запоминает такое сообщение и восстанавливает
+ * поле ответа при каждом открытии чата, даже если кнопку не нажимали. Вместо этого
+ * бот запоминает репозиторий в KV, а вопросом становится следующее сообщение.
  */
 async function startAskFlow(env, chatId, userId, fullName) {
   if (!isValidRepoName(fullName)) {
@@ -193,14 +206,13 @@ async function startAskFlow(env, chatId, userId, fullName) {
     env,
     chatId,
     `❓ Задайте вопрос по <b>${escapeHtml(fullName)}</b>\n\n` +
-      'Просто <b>ответьте на это сообщение</b> — копировать команды не нужно.\n' +
-      `<i>Ожидание вопроса: ${Math.round(ASK_TTL_SECONDS / 60)} мин.</i>`,
-    { force_reply: true, input_field_placeholder: truncate(`Вопрос по ${fullName}`, 64) }
+      'Напишите его <b>следующим сообщением</b> — копировать команды не нужно.\n' +
+      `<i>Ожидание: ${Math.round(ASK_TTL_SECONDS / 60)} мин. Отмена — /cancel.</i>`
   );
 }
 
-/** Вопрос, отправленный ответом на сообщение бота. Возвращает true, если обработан. */
-async function handleForcedQuestion(env, chatId, userId, question) {
+/** Следующее сообщение как вопрос по репозиторию. Возвращает true, если обработан. */
+async function handlePendingQuestion(env, chatId, userId, question) {
   const key = KV_KEYS.ask(chatId, userId);
   const fullName = await env.RELEASES_KV.get(key);
   if (!fullName) return false;

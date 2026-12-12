@@ -389,3 +389,86 @@ test('для lite-модели thinkingConfig не отправляется', as
     globalThis.fetch = originalFetch;
   }
 });
+
+/** Минимальная заглушка KV: get/put/delete в памяти. */
+function makeKv(initial = {}) {
+  const store = new Map(Object.entries(initial));
+  return {
+    store,
+    async get(key, type) {
+      const value = store.get(key);
+      if (value === undefined) return null;
+      return type === 'json' ? JSON.parse(value) : value;
+    },
+    async put(key, value) {
+      store.set(key, String(value));
+    },
+    async delete(key) {
+      store.delete(key);
+    },
+  };
+}
+
+test('вопрос принимается следующим сообщением, без force_reply', async () => {
+  // Регрессия: раньше бот отправлял сообщение с force_reply, и Telegram
+  // восстанавливал поле ответа при каждом открытии чата — даже без нажатия
+  // кнопки «Спросить ИИ». Теперь контекст живёт в KV, а поле ввода не трогаем.
+  const originalFetch = globalThis.fetch;
+  const telegramCalls = [];
+  const kv = makeKv({ 'ask:1:1': 'a/one' });
+
+  globalThis.fetch = async (url, init) => {
+    const target = String(url);
+
+    if (target.includes('api.telegram.org')) {
+      const payload = JSON.parse(init.body);
+      telegramCalls.push({ method: target.split('/').pop(), payload });
+      const body = JSON.stringify({ ok: true, result: { message_id: 1 } });
+      return { ok: true, status: 200, text: async () => body, json: async () => JSON.parse(body) };
+    }
+
+    if (target.includes('/readme')) {
+      return { ok: true, status: 200, text: async () => 'README проекта', json: async () => ({}) };
+    }
+
+    if (target.includes('/repos/')) {
+      const body = JSON.stringify({
+        description: 'описание',
+        html_url: 'https://github.com/a/one',
+      });
+      return { ok: true, status: 200, text: async () => body, json: async () => JSON.parse(body) };
+    }
+
+    const body = JSON.stringify({
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'ответ модели' }] } }],
+    });
+    return { ok: true, status: 200, text: async () => body, json: async () => JSON.parse(body) };
+  };
+
+  try {
+    const { handleTelegramMessage } = await import('../src/commands.js');
+    await handleTelegramMessage(
+      { RELEASES_KV: kv, ALLOWED_TELEGRAM_ID: '1', GEMINI_API_KEY: 'test-key' },
+      { text: 'Что это за проект?', from: { id: 1 }, chat: { id: 1 } }
+    );
+
+    const sends = telegramCalls.filter((call) => call.method === 'sendMessage');
+    assert.ok(sends.length > 0, 'Бот должен отправить хотя бы одно сообщение');
+
+    for (const call of sends) {
+      assert.equal(
+        call.payload.reply_markup?.force_reply,
+        undefined,
+        'force_reply не должен отправляться'
+      );
+    }
+
+    assert.equal(kv.store.has('ask:1:1'), false, 'Контекст вопроса должен быть очищен');
+    assert.ok(
+      sends.some((call) => String(call.payload.text).includes('ответ модели')),
+      'В чат должен уйти ответ по репозиторию'
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
