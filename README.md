@@ -157,7 +157,7 @@ npm run deploy
 
 ```bash
 curl "https://api.telegram.org/bot<ТОКЕН>/setWebhook" \
-  -d "url=https://realise-rss-ai.sergotv888.workers.dev/" \
+  -d "url=https://realise-rss-ai.serrgotv888.workers.dev" \
   -d "secret_token=<ВАШ_TELEGRAM_WEBHOOK_SECRET>"
 ```
 
@@ -169,6 +169,20 @@ curl "https://api.telegram.org/bot<ТОКЕН>/setWebhook" \
 ```bash
 curl "https://api.telegram.org/bot<ТОКЕН>/getWebhookInfo"
 ```
+
+### ⚠️ Ротация токена сбрасывает вебхук
+
+Если перевыпустить токен в BotFather (`/revoke`), Telegram **удаляет адрес доставки**.
+Воркер продолжает работать, но о сообщениях больше не узнаёт: бот молчит,
+и никаких ошибок при этом нет — самая неочевидная поломка.
+
+После каждой ротации токена:
+
+1. Обновить секрет `TELEGRAM_BOT_TOKEN` в воркере
+2. **Заново вызвать `setWebhook`** (команда выше)
+3. Проверить: в `getWebhookInfo` поле `url` не должно быть пустым
+
+Состояние вебхука бот показывает сам в `/status` — отдельная команда не нужна.
 
 ---
 

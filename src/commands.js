@@ -18,6 +18,7 @@ import {
   buildAskButton,
   deleteTelegramMessage,
   editTelegramMessage,
+  getWebhookInfo,
   mainMenuKeyboard,
   sendTelegramMessage,
 } from './telegram.js';
@@ -454,10 +455,33 @@ async function sendStatus(env, chatId) {
     `• Последняя проверка: <b>${escapeHtml(lastRun ? formatDateTime(lastRun) : 'ещё не было')}</b>`,
     `• Модель Gemini: <code>${escapeHtml(resolveGeminiModel(env))}</code>`,
     `• Ключ Gemini: ${env.GEMINI_API_KEY ? '✅ задан' : '❌ не задан'}`,
-    '• Расписание: каждые 15 минут',
-    '',
-    'Подробнее об ИИ: /ai'
+    '• Расписание: каждые 15 минут'
   );
+
+  // Вебхук — самая неочевидная поломка: после ротации токена в BotFather
+  // Telegram сбрасывает адрес доставки, и бот молчит вообще без ошибок.
+  try {
+    const webhook = await getWebhookInfo(env);
+    if (webhook) {
+      lines.push(
+        webhook.url
+          ? `• Вебхук: ✅ <code>${escapeHtml(webhook.url)}</code>`
+          : '• Вебхук: ❌ <b>не задан</b> — бот не получит сообщений'
+      );
+      if (webhook.pending_update_count > 0) {
+        lines.push(`• В очереди обновлений: ${webhook.pending_update_count}`);
+      }
+      if (webhook.last_error_message) {
+        lines.push(`• Ошибка доставки: ${escapeHtml(webhook.last_error_message)}`);
+      }
+    } else {
+      lines.push('• Вебхук: не удалось проверить');
+    }
+  } catch (error) {
+    console.error('Проверка вебхука не удалась:', errorText(error));
+  }
+
+  lines.push('', 'Подробнее об ИИ: /ai');
 
   await sendTelegramMessage(env, chatId, lines.join('\n'), mainMenuKeyboard());
 }

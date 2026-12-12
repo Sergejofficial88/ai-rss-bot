@@ -103,3 +103,23 @@ export async function deleteTelegramMessage(env, chatId, messageId) {
   if (!chatId || !messageId) return null;
   return tgCall(env, 'deleteMessage', { chat_id: chatId, message_id: messageId });
 }
+
+/**
+ * Состояние вебхука.
+ * Бот может проверить его сам своим же токеном — это спасает от самой
+ * неочевидной поломки: после ротации токена через BotFather Telegram
+ * сбрасывает адрес доставки, и бот замолкает без единой ошибки.
+ */
+export async function getWebhookInfo(env) {
+  try {
+    const response = await fetch(
+      `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getWebhookInfo`
+    );
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data?.ok ? data.result : null;
+  } catch (error) {
+    console.error('Не удалось получить состояние вебхука:', error);
+    return null;
+  }
+}
