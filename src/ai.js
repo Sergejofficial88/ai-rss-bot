@@ -46,10 +46,17 @@ function extractGeminiText(data) {
 
 /**
  * Верхняя граница ожидания ответа Gemini.
- * Онлайн-вызов не должен съедать весь бюджет запроса: если модель задумалась,
- * быстрее перейти к следующему варианту или к резервному провайдеру.
+ *
+ * `gemini-3.8-flash` отвечает заметно дольше lite-модели (8+ секунд даже на
+ * короткий запрос), поэтому лимит щедрый: иначе боевой вопрос с README
+ * не успевал и уходил на резерв. Меняется переменной `GEMINI_TIMEOUT_MS`.
  */
-const GEMINI_TIMEOUT_MS = 12000;
+const GEMINI_TIMEOUT_DEFAULT_MS = 25000;
+
+function geminiTimeoutMs(env) {
+  const custom = Number(env.GEMINI_TIMEOUT_MS);
+  return Number.isFinite(custom) && custom >= 3000 ? custom : GEMINI_TIMEOUT_DEFAULT_MS;
+}
 
 /** AbortSignal с таймаутом; если платформа не поддерживает — обычный запрос. */
 function timeoutSignal(ms) {
@@ -69,7 +76,7 @@ async function geminiPost(env, path, payload) {
       'x-goog-api-key': env.GEMINI_API_KEY,
     },
     body: JSON.stringify(payload),
-    signal: timeoutSignal(GEMINI_TIMEOUT_MS),
+    signal: timeoutSignal(geminiTimeoutMs(env)),
   });
 
   const raw = await response.text();

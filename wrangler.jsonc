@@ -34,7 +34,11 @@
   //   • gemini-3.5-flash-lite     — отвечает штатно (её и советует Google)
   // Заменить можно здесь или в дашборде (Settings → Variables and secrets → Variable).
   "vars": {
-    "GEMINI_MODEL": "gemini-3.5-flash-lite"
+    // Самая сильная Flash-модель на Free Tier. Проверена командой
+    // /ai gemini-3.8-flash — отвечает в режиме low-thinking.
+    // Ограничение Free Tier — около 20 запросов в сутки на проект;
+    // при исчерпании бот автоматически уходит на Workers AI.
+    "GEMINI_MODEL": "gemini-3.8-flash"
   },
 
   // Хранилище состояния.
