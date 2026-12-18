@@ -61,11 +61,11 @@ function geminiTimeoutMs(env) {
 /**
  * Уровень «размышлений» Gemini: LOW, MEDIUM или HIGH.
  *
- * Выше уровень — умнее ответ, но дольше ожидание. MEDIUM — баланс,
- * который Google ставит для Flash-моделей по умолчанию.
+ * Выше уровень — умнее ответ, но дольше ожидание. По умолчанию HIGH —
+ * осознанный выбор владельца бота ради качества ответов.
  * Меняется переменной `GEMINI_THINKING`, без передеплоя.
  */
-const GEMINI_THINKING_DEFAULT = 'MEDIUM';
+const GEMINI_THINKING_DEFAULT = 'HIGH';
 const GEMINI_THINKING_LEVELS = ['LOW', 'MEDIUM', 'HIGH'];
 
 function geminiThinkingLevel(env) {
