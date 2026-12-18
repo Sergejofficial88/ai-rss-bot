@@ -50,14 +50,24 @@ wrangler.jsonc     — конфигурация Cloudflare Worker
 | `GITHUB_USERNAME` | да | Логин GitHub, чьё избранное отслеживаем |
 | `GITHUB_TOKEN` | да | Personal Access Token (scope `read:user`) |
 | `GEMINI_API_KEY` | нет | Ключ Google AI Studio. Без него работает Workers AI |
-| `GEMINI_MODEL` | нет | **Переменная** (не секрет): модель Gemini. Задана в `wrangler.jsonc`, по умолчанию `gemini-flash-lite-latest` |
+| `GEMINI_MODEL` | нет | **Переменная** (не секрет): модель Gemini. Задана в `wrangler.jsonc`, по умолчанию `gemini-3.5-flash-lite` |
 | `RUN_TOKEN` | нет | Защищает ручной запуск `/run?token=...` |
 | `TELEGRAM_WEBHOOK_SECRET` | нет | Проверка подлинности вебхука Telegram |
 
 ### Почему lite, а не `gemini-3.8-flash`
 
-У `gemini-3.8-flash` на Free Tier всего **20 запросов в сутки на проект**. Этого не хватает:
-квота выгорает за пару диалогов, и бот уходит на резервный Workers AI.
+У `gemini-3.8-flash` на Free Tier всего **20 запросов в сутки на проект**: с уровнем
+`MEDIUM` ответ не укладывался в 25 с, а повторные попытки добивали квоту за пару
+диалогов — бот почти всегда отвечал через резервный Workers AI.
+
+У `gemini-3.5-flash-lite` бесплатный лимит в разы выше (Google больше не публикует
+точные цифры; в консоли AI Studio на момент проверки — около 500 запросов в сутки).
+Важно: по умолчанию эта модель работает в самом слабом режиме `MINIMAL`, поэтому
+в `wrangler.jsonc` явно задано `GEMINI_THINKING = MEDIUM`. Без этой переменной
+ответы были бы быстрыми, но «минимальными».
+
+С 1 декабря 2026 `gemini-2.5-flash` автоматически перенаправляется Google на
+`gemini-3.5-flash-lite`, поэтому старая модель не даёт преимуществ.
 
 Подписка **Google AI Pro не помогает**: по [официальной документации](https://ai.google.dev/gemini-api/docs/google-ai-plans)
 её льготы действуют только внутри веб-интерфейса AI Studio, но не для API-ключей.

@@ -28,18 +28,19 @@
 
   // Несекретные переменные окружения.
   // Модель выбрана по фактам из логов, а не по названию:
-  //   • gemini-3.8-flash          — 20 запросов в сутки на Free Tier, часто отвечает 503
+  //   • gemini-3.8-flash          — 20 запросов в сутки на Free Tier; с MEDIUM не укладывалась в таймаут
   //   • gemini-flash-lite-latest  — POST висит до таймаута
   //   • gemini-2.5-flash-lite     — 404: «no longer available to new users»
-  //   • gemini-3.5-flash-lite     — отвечает штатно (её и советует Google)
+  //   • gemini-2.5-flash          — с 01.12.2026 Google перенаправляет на gemini-3.5-flash-lite
+  //   • gemini-3.5-flash-lite     — рабочая: квота в разы выше, thinking_level поддерживает
   // Заменить можно здесь или в дашборде (Settings → Variables and secrets → Variable).
   "vars": {
-    // Самая сильная Flash-модель на Free Tier. Проверена командой
-    // /ai gemini-3.8-flash — отвечает штатно.
-    // Ограничение Free Tier — около 20 запросов в сутки на проект;
-    // при исчерпании бот автоматически уходит на Workers AI.
-    "GEMINI_MODEL": "gemini-3.8-flash",
+    // Flash-Lite: бесплатный лимит в разы выше, чем 20 запросов в сутки
+    // у gemini-3.8-flash. При этом по умолчанию модель думает в MINIMAL,
+    // поэтому уровень ниже задан явно.
+    "GEMINI_MODEL": "gemini-3.5-flash-lite",
     // Уровень «размышлений»: LOW | MEDIUM | HIGH.
+    // У lite-моделей по умолчанию MINIMAL — не оставлять минимальным.
     // Выше уровень — умнее ответ, но дольше ожидание.
     "GEMINI_THINKING": "MEDIUM"
   },

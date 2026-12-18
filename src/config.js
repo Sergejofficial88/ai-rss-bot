@@ -37,15 +37,16 @@ export const MAX_AI_CALLS_PER_RUN = 8;
  * ИИ-модели.
  * Gemini — основная модель; переопределяется переменной `GEMINI_MODEL`.
  *
- * Основная — `gemini-3.8-flash`: самая сильная Flash-модель на Free Tier,
- * проверена командой `/ai gemini-3.8-flash` (отвечает в режиме low-thinking).
- * Её ограничение — около 20 запросов в сутки на проект; при исчерпании
- * бот уходит на резервный Workers AI, поэтому молчания не будет.
+ * Основная — `gemini-3.5-flash-lite`: её бесплатный лимит в разы выше, чем
+ * 20 запросов в сутки у `gemini-3.8-flash` (квота того выгорала за пару
+ * диалогов, и бот отвечал только резервным Workers AI). Lite-модель умеет
+ * размышлять, но по умолчанию выбирает MINIMAL — поэтому `GEMINI_THINKING`
+ * задаётся явно (MEDIUM).
  *
- * Запасной вариант при проблемах с квотой — `gemini-3.5-flash-lite`:
- * качество русского ниже, но квота выше.
+ * Если нужна максимальная сила ответа и есть оплата Gemini API, верните
+ * `gemini-3.8-flash` через `GEMINI_MODEL`.
  */
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const CF_AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
 /** Ключи состояния в KV. */

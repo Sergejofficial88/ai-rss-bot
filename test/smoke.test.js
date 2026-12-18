@@ -67,7 +67,7 @@ test('chunkText делит длинный текст по лимиту Telegram'
 
 test('модель Gemini берётся из переменной окружения', async () => {
   const { resolveGeminiModel } = await import('../src/ai.js');
-  assert.equal(typeof resolveGeminiModel({}), 'string');
+  assert.equal(resolveGeminiModel({}), 'gemini-3.5-flash-lite');
   assert.equal(
     resolveGeminiModel({ GEMINI_MODEL: 'gemini-3.5-flash-lite' }),
     'gemini-3.5-flash-lite'
@@ -228,10 +228,11 @@ test('следующий запрос снова пробует Gemini, а не 
   }
 });
 
-test('Gemini получает заданный уровень размышлений, затем обычный запрос', async () => {
+test('Gemini получает заданный уровень размышлений и на lite-модели, затем обычный запрос', async () => {
   // Уровень задаётся переменной GEMINI_THINKING (по умолчанию MEDIUM).
   // Первая попытка идёт с ним, вторая — без thinkingConfig: так мы страхуемся
-  // на случай, если платформа не примет это поле.
+  // на случай, если платформа не примет это поле. Проверяем на lite-модели:
+  // именно она выбрана рабочей.
   const originalFetch = globalThis.fetch;
   let call = 0;
   const sentBodies = [];
@@ -258,8 +259,7 @@ test('Gemini получает заданный уровень размышлен
     const result = await askAI(
       {
         GEMINI_API_KEY: 'test-key',
-        // Модель без «lite» в имени: только у них есть режим размышлений.
-        GEMINI_MODEL: 'gemini-3.8-flash',
+        GEMINI_MODEL: 'gemini-3.5-flash-lite',
         AI: {
           run: async () => {
             cloudflareCalled = true;
@@ -357,9 +357,10 @@ test('проверка модели подставляет её имя в URL', 
   }
 });
 
-test('для lite-модели thinkingConfig не отправляется', async () => {
-  // Lite-модели не умеют «размышлять»: попытка с thinkingConfig тратилась бы
-  // впустую на лишний запрос, поэтому для них сразу идёт обычный режим.
+test('для lite-модели по умолчанию уходит MEDIUM, а не MINIMAL', async () => {
+  // gemini-3.5-flash-lite умеет размышлять, но по умолчанию выбирает MINIMAL.
+  // Если не передать thinkingConfig, бот ответил бы в самом слабом режиме.
+  // Неверное значение переменной тоже не должно превращаться в MINIMAL.
   const originalFetch = globalThis.fetch;
   const sentBodies = [];
 
@@ -372,18 +373,20 @@ test('для lite-модели thinkingConfig не отправляется', as
   };
 
   try {
-    const { askAI } = await import('../src/ai.js');
+    const { askAI, resolveGeminiModel } = await import('../src/ai.js');
+    assert.equal(resolveGeminiModel({}), 'gemini-3.5-flash-lite');
+
     const result = await askAI(
       {
         GEMINI_API_KEY: 'test-key',
-        GEMINI_MODEL: 'gemini-3.5-flash-lite',
-        AI: { run: async () => ({ response: 'резерв' }) },
+        // Такого уровня нет: должно сработать значение по умолчанию — MEDIUM.
+        GEMINI_THINKING: 'MINIMAL',
       },
       { prompt: 'тест', maxTokens: 100 }
     );
 
-    assert.equal(sentBodies[0].generationConfig.thinkingConfig, undefined);
-    assert.equal(sentBodies.length, 1, 'Должна быть ровно одна попытка — обычный режим');
+    assert.equal(sentBodies[0].generationConfig.thinkingConfig.thinkingLevel, 'MEDIUM');
+    assert.equal(sentBodies.length, 1, 'Должна быть ровно одна попытка — уровень приняли');
     assert.equal(result.text, 'ок');
   } finally {
     globalThis.fetch = originalFetch;

@@ -47,9 +47,9 @@ function extractGeminiText(data) {
 /**
  * Верхняя граница ожидания ответа Gemini.
  *
- * `gemini-3.8-flash` отвечает заметно дольше lite-модели (8+ секунд даже на
- * короткий запрос), поэтому лимит щедрый: иначе боевой вопрос с README
- * не успевал и уходил на резерв. Меняется переменной `GEMINI_TIMEOUT_MS`.
+ * Ответ с длинным README и явным уровнем размышлений может идти несколько
+ * секунд, поэтому лимит щедрый: иначе боевой вопрос не успевал и уходил
+ * на резерв. Меняется переменной `GEMINI_TIMEOUT_MS`.
  */
 const GEMINI_TIMEOUT_DEFAULT_MS = 25000;
 
@@ -166,17 +166,12 @@ async function askGemini(env, { system, prompt, maxTokens }, modelOverride = nul
   // При тесном лимите ответ приходит пустым, и бот молча уходит на резерв.
   const outputLimit = Math.max(maxTokens * 4, 4096);
 
-  // Lite-модели не поддерживают «размышления», поэтому thinkingConfig
-  // для них не отправляем — иначе тратим попытку на заведомо ошибочный запрос.
-  const isLiteModel = /lite/i.test(model);
-  const attempts = [];
-
-  if (!isLiteModel) {
-    const thinkingLevel = geminiThinkingLevel(env);
-
-    attempts.push({
-      // Уровень «размышлений» задаётся явно и настраивается переменной
-      // GEMINI_THINKING: выше уровень — умнее ответ, но дольше ожидание.
+  // Уровень «размышлений» задаём явно для всех моделей, включая lite:
+  // у gemini-3.5-flash-lite по умолчанию MINIMAL, и без явного значения
+  // бот получил бы самый быстрый, но самый слабый режим.
+  const thinkingLevel = geminiThinkingLevel(env);
+  const attempts = [
+    {
       api: `generateContent+${thinkingLevel.toLowerCase()}`,
       path: `models/${model}:generateContent`,
       payload: {
@@ -187,8 +182,8 @@ async function askGemini(env, { system, prompt, maxTokens }, modelOverride = nul
           thinkingConfig: { thinkingLevel },
         },
       },
-    });
-  }
+    },
+  ];
 
   attempts.push(
     {
